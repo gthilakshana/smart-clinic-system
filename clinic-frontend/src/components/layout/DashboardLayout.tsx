@@ -13,7 +13,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from './Sidebar';
@@ -40,7 +40,30 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const navigate = useNavigate();
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [openProfilePath, setOpenProfilePath] = useState<string | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  const profileMenuOpen = openProfilePath === location.pathname;
+  const setProfileMenuOpen = (open: boolean) =>
+    setOpenProfilePath(open ? location.pathname : null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setOpenProfilePath(null);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenProfilePath(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [profileMenuOpen]);
 
   const portalName =
     currentUser?.role === 'DOCTOR'
@@ -110,10 +133,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             </div>
 
             {currentUser && (
-              <div className="relative">
+              <div className="relative" ref={profileMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                   className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 hover:bg-[#F8FAFC] transition-colors"
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0F4C81] text-[11px] font-bold text-white">

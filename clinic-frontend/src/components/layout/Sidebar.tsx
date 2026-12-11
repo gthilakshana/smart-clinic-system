@@ -5,6 +5,7 @@ import {
   ExternalLink,
   FileText,
   LayoutDashboard,
+  MapPin,
   PhoneCall,
   Search,
   Stethoscope,
@@ -14,6 +15,7 @@ import {
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../../assets/clinicLogo';
 import { useAuth } from '../../context/AuthContext';
+import { useClinic } from '../../context/ClinicContext';
 import type { Role } from '../../types/clinic';
 
 interface SidebarProps {
@@ -83,17 +85,25 @@ const NAV_ITEMS: NavItem[] = [
 
 export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
   const { currentUser } = useAuth();
+  const { doctors } = useClinic();
   const location = useLocation();
   const navigate = useNavigate();
 
   if (!currentUser) return null;
 
   const isPatient = currentUser.role === 'PATIENT';
+  const isDoctor = currentUser.role === 'DOCTOR';
+  const isLightClinical = isDoctor || isPatient;
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(currentUser.role));
+
+  const attendingDoctor = isDoctor
+    ? doctors.find((d) => d.id === currentUser.doctorId) ??
+      doctors.find((d) => d.email.toLowerCase() === currentUser.email.toLowerCase())
+    : undefined;
 
   const roleBadge =
     currentUser.role === 'DOCTOR'
-      ? 'Doctor'
+      ? 'Physician'
       : currentUser.role === 'ADMIN'
         ? 'Admin'
         : 'Patient';
@@ -115,28 +125,34 @@ export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
     <div
       className={[
         'flex h-full flex-col overflow-hidden',
-        isPatient
-          ? 'bg-[#EEF4FA] text-[#0F172A] border-r border-[#CBD5E1]'
-          : 'bg-[#0F4C81] text-white',
+        isDoctor
+          ? 'bg-white text-[#0F172A] border-r border-[#E2E8F0]'
+          : isPatient
+            ? 'bg-[#EEF4FA] text-[#0F172A] border-r border-[#CBD5E1]'
+            : 'bg-[#0F4C81] text-white',
       ].join(' ')}
     >
       {/* Brand Header */}
       <div
         className={[
           'flex h-16 shrink-0 items-center justify-between px-4 border-b',
-          isPatient ? 'border-[#CBD5E1] bg-white/85' : 'border-white/15',
+          isLightClinical ? 'border-[#E2E8F0] bg-white' : 'border-white/15',
         ].join(' ')}
       >
         <Link to="/" onClick={onCloseMobile} className="flex items-center min-w-0">
           <BrandLogo
-            tone={isPatient ? 'default' : 'light'}
-            className={isPatient ? 'h-8' : 'h-7'}
+            tone={isLightClinical ? 'default' : 'light'}
+            className={isLightClinical ? 'h-8' : 'h-7'}
           />
         </Link>
         <span
           className={[
             'rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider shrink-0',
-            isPatient ? 'bg-[#EFF6FF] text-[#0F4C81]' : 'bg-white/15 text-white',
+            isDoctor
+              ? 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]'
+              : isPatient
+                ? 'bg-[#EFF6FF] text-[#0F4C81]'
+                : 'bg-white/15 text-white',
           ].join(' ')}
         >
           {roleBadge}
@@ -149,10 +165,10 @@ export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
           <p
             className={[
               'px-3 mb-2 text-[10px] font-bold uppercase tracking-widest',
-              isPatient ? 'text-[#475569]' : 'text-[#BFDBFE]/80',
+              isLightClinical ? 'text-[#64748B]' : 'text-[#BFDBFE]/80',
             ].join(' ')}
           >
-            Care Workspace
+            {isDoctor ? 'Clinical Workbench' : 'Care Workspace'}
           </p>
           <nav className="space-y-1">
             {visibleItems.map(({ to, label, icon: Icon, end }) => (
@@ -164,6 +180,14 @@ export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
                 className={({ isActive }) => {
                   const effectivelyActive =
                     isActive && !(to === '/patient/dashboard' && isFindDoctorsActive);
+                  if (isDoctor) {
+                    return [
+                      'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all',
+                      effectivelyActive
+                        ? 'bg-[#EFF6FF] text-[#0F4C81] border border-[#BFDBFE] shadow-xs'
+                        : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] border border-transparent',
+                    ].join(' ');
+                  }
                   if (isPatient) {
                     return [
                       'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-all',
@@ -204,41 +228,69 @@ export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
         </div>
       </div>
 
-      {/* Compact Fixed Bottom Care Desk & Public Home Link */}
+      {/* Compact Fixed Bottom Clinical Duty Card / Care Desk & Public Home Link */}
       <div
         className={[
           'shrink-0 p-3 border-t space-y-1.5',
-          isPatient ? 'border-[#CBD5E1] bg-white/50' : 'border-white/15',
+          isLightClinical ? 'border-[#E2E8F0] bg-[#F8FAFC]' : 'border-white/15',
         ].join(' ')}
       >
-        <div
-          className={[
-            'rounded-xl border p-2.5 space-y-1',
-            isPatient
-              ? 'border-[#CBD5E1] bg-white text-[#0F172A]'
-              : 'border-white/15 bg-[#0A3760] text-white',
-          ].join(' ')}
-        >
-          <div className="flex items-center gap-2 text-xs font-bold">
-            <PhoneCall className="h-3.5 w-3.5 text-[#059669]" />
-            <span>24/7 Care Desk</span>
+        {isDoctor && attendingDoctor ? (
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0F172A]">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    attendingDoctor.isAvailableToday ? 'bg-[#10B981]' : 'bg-[#94A3B8]'
+                  }`}
+                />
+                {attendingDoctor.isAvailableToday ? 'On Duty Today' : 'Scheduled Shift'}
+              </span>
+              <Link
+                to="/doctor/availability"
+                onClick={onCloseMobile}
+                className="text-[11px] font-semibold text-[#0F4C81] hover:underline"
+              >
+                Slots
+              </Link>
+            </div>
+            <p className="text-[11px] text-[#475569] flex items-center gap-1.5 truncate">
+              <MapPin className="h-3.5 w-3.5 text-[#0F4C81] shrink-0" />
+              <span className="truncate">
+                {attendingDoctor.specialization} • {attendingDoctor.roomNumber}
+              </span>
+            </p>
           </div>
-          <p
+        ) : (
+          <div
             className={[
-              'text-[11px] leading-snug',
-              isPatient ? 'text-[#475569]' : 'text-[#CBD5E1]',
+              'rounded-xl border p-2.5 space-y-1',
+              isLightClinical
+                ? 'border-[#CBD5E1] bg-white text-[#0F172A]'
+                : 'border-white/15 bg-[#0A3760] text-white',
             ].join(' ')}
           >
-            Triage &amp; help: +94 11 269 9110
-          </p>
-        </div>
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <PhoneCall className="h-3.5 w-3.5 text-[#059669]" />
+              <span>24/7 Care Desk</span>
+            </div>
+            <p
+              className={[
+                'text-[11px] leading-snug',
+                isLightClinical ? 'text-[#475569]' : 'text-[#CBD5E1]',
+              ].join(' ')}
+            >
+              Triage &amp; help: +94 11 269 9110
+            </p>
+          </div>
+        )}
 
         <Link
           to="/"
           onClick={onCloseMobile}
           className={[
             'flex items-center justify-between rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-            isPatient
+            isLightClinical
               ? 'text-[#475569] hover:bg-white hover:text-[#0F4C81]'
               : 'text-[#E2E8F0] hover:bg-white/10 hover:text-white',
           ].join(' ')}
@@ -269,7 +321,7 @@ export function Sidebar({ isOpenMobile, onCloseMobile }: SidebarProps) {
               onClick={onCloseMobile}
               className={[
                 'absolute right-3 top-3.5 z-20 rounded-lg p-1.5',
-                isPatient
+                isLightClinical
                   ? 'text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0F172A]'
                   : 'text-[#E2E8F0] hover:bg-white/15 hover:text-white',
               ].join(' ')}
